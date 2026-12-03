@@ -110,7 +110,12 @@ TAM_LOTE_COPY = 100_000
 # Conexión
 # ---------------------------------------------------------------------------
 def url_postgres():
-    """Construye la URL de conexión de SQLAlchemy a partir del .env."""
+    """Construye la URL de conexión de SQLAlchemy a partir del .env.
+
+    PGHOST puede ser el contenedor local (localhost) o el servidor remoto
+    alcanzado por WireGuard. Los keepalives TCP evitan que la red corte la
+    conexión durante los COPY largos (reviews) contra un servidor remoto.
+    """
     return URL.create(
         drivername="postgresql+psycopg",
         username=os.getenv("PGUSER"),
@@ -118,4 +123,19 @@ def url_postgres():
         host=os.getenv("PGHOST", "localhost"),
         port=int(os.getenv("PGPORT", "5433")),
         database=os.getenv("PGDATABASE"),
+        query={
+            "connect_timeout": os.getenv("PGCONNECT_TIMEOUT", "10"),
+            "keepalives": "1",
+            "keepalives_idle": "30",
+            "keepalives_interval": "10",
+            "keepalives_count": "5",
+        },
+    )
+
+
+def descripcion_servidor() -> str:
+    """Devuelve 'host:puerto/base' para los mensajes de consola."""
+    return (
+        f"{os.getenv('PGHOST', 'localhost')}:{os.getenv('PGPORT', '5433')}"
+        f"/{os.getenv('PGDATABASE')}"
     )

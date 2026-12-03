@@ -141,6 +141,23 @@ Para detener la base de datos se usa `docker compose down` (los datos
 se conservan en el volumen) o `docker compose down -v` (borra también
 los datos).
 
+### Silver en el servidor remoto (WireGuard)
+
+La capa Silver también puede vivir en un servidor propio. Allí se usa
+el mismo `docker-compose.yml`, con un `.env` propio (contraseña fuerte)
+y el puerto publicado solo en la IP de WireGuard del servidor
+(`"10.x.x.1:5433:5432"`), sin exponerlo a internet.
+
+En el equipo que ejecuta el ETL basta con activar el túnel y apuntar
+el `.env` local al servidor (ver el bloque comentado en `.env.example`):
+
+``` bash
+nmcli connection up wg0
+python data-lake/scripts/main.py
+```
+
+La lógica de carga es la misma: el ETL solo cambia de host.
+
 ## 4. Ejecución del ETL
 
 El ETL completo se ejecuta con un solo comando, con PostgreSQL levantado:
@@ -198,7 +215,8 @@ snapshot entre Bronze y Silver. Los conteos de Silver se calculan con SQL
 dentro de PostgreSQL para no volver a traer millones de filas a memoria.
 
 Al terminar todos los conjuntos, `esquema.py` exporta el esquema con
-`pg_dump` (usa el `pg_dump` local o, si falla, el del contenedor) y se
+`pg_dump` (usa el `pg_dump` local o, si falla, el de la imagen
+`postgres:17` en un contenedor temporal contra el mismo `PGHOST`) y se
 muestra un resumen. El proceso termina con error si algún conteo de
 Bronze no coincide con Silver.
 

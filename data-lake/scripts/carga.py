@@ -17,7 +17,13 @@ import pandas as pd
 from psycopg import sql
 from sqlalchemy import Engine, create_engine, text
 
-from config import TABLA_ETL_RUNS, TAM_LOTE_COPY, Dataset, url_postgres
+from config import (
+    TABLA_ETL_RUNS,
+    TAM_LOTE_COPY,
+    Dataset,
+    descripcion_servidor,
+    url_postgres,
+)
 
 log = logging.getLogger(__name__)
 
@@ -33,9 +39,12 @@ def crear_motor() -> Engine:
             conexion.execute(text("SELECT 1"))
     except Exception as error:
         raise ConnectionError(
-            "No se pudo conectar a PostgreSQL. ¿Está levantado el contenedor? "
-            "Ejecuta `docker compose up -d` en la raíz del repositorio."
+            f"No se pudo conectar a PostgreSQL en {descripcion_servidor()}. "
+            "Si es el servidor remoto, revisa que WireGuard esté activo "
+            "(`nmcli connection up wg0`); si es local, que el contenedor "
+            "esté levantado (`docker compose up -d`)."
         ) from error
+    log.info("Conectado a PostgreSQL en %s", descripcion_servidor())
     return motor
 
 

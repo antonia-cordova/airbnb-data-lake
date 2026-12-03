@@ -11,8 +11,10 @@ El archivo es solo documentación: el ETL no lo lee.
 
 pg_dump se busca en este orden y se usa el primero que funcione:
 1. pg_dump instalado en el equipo.
-2. pg_dump dentro del contenedor de docker compose (servicio "postgres"),
-   que siempre tiene la misma versión que el servidor.
+2. pg_dump de la imagen postgres:17 en un contenedor temporal con la red
+   del equipo (--network host), que tiene la misma versión que el servidor.
+   Se conecta al mismo PGHOST que el ETL, sea el contenedor local o el
+   servidor remoto por WireGuard.
 """
 
 import logging
@@ -21,6 +23,9 @@ import shutil
 import subprocess
 
 from config import ARCHIVO_ESQUEMA, PROJECT_DIR
+
+# Imagen con la misma versión mayor que el servidor de Silver.
+IMAGEN_POSTGRES = "postgres:17"
 
 log = logging.getLogger(__name__)
 
@@ -45,28 +50,24 @@ ENCABEZADO = (
 
 def _comandos_candidatos() -> list[tuple[str, list[str]]]:
     """Devuelve los comandos de pg_dump disponibles, en orden de preferencia."""
-    usuario = os.getenv("PGUSER")
-    base_datos = os.getenv("PGDATABASE")
+    conexion = [
+        f"--host={os.getenv('PGHOST', 'localhost')}",
+        f"--port={os.getenv('PGPORT', '5433')}",
+        f"--username={os.getenv('PGUSER')}",
+        f"--dbname={os.getenv('PGDATABASE')}",
+    ]
     candidatos = []
 
     if shutil.which("pg_dump"):
-        candidatos.append((
-            "pg_dump local",
-            [
-                "pg_dump",
-                f"--host={os.getenv('PGHOST', 'localhost')}",
-                f"--port={os.getenv('PGPORT', '5433')}",
-                f"--username={usuario}",
-                f"--dbname={base_datos}",
-            ],
-        ))
+        candidatos.append(("pg_dump local", ["pg_dump", *conexion]))
 
     if shutil.which("docker"):
         candidatos.append((
-            "pg_dump del contenedor",
+            f"pg_dump de la imagen {IMAGEN_POSTGRES}",
             [
-                "docker", "compose", "exec", "-T", "postgres",
-                "pg_dump", f"--username={usuario}", f"--dbname={base_datos}",
+                "docker", "run", "--rm", "--network", "host",
+                "--env", "PGPASSWORD",  # se toma del entorno del proceso
+                IMAGEN_POSTGRES, "pg_dump", *conexion,
             ],
         ))
 
@@ -84,7 +85,6 @@ def exportar_esquema() -> None:
             comando + OPCIONES_PG_DUMP,
             capture_output=True,
             text=True,
-            cwd=PROJECT_DIR,  # docker compose busca aquí docker-compose.yml
             env=entorno,
             check=False,
         )

@@ -13,9 +13,10 @@ Para cada conjunto de datos registrado en config.DATASETS:
 Al terminar, exporta el esquema real de Silver a
 sql/create_silver_postgres.sql (pg_dump --schema-only).
 
-Uso (desde la raíz del repositorio, con PostgreSQL levantado):
+Uso (desde la raíz del repositorio, con PostgreSQL accesible: el
+contenedor local levantado o WireGuard activo si PGHOST es el servidor):
 
-    docker compose up -d
+    docker compose up -d                                 # o: nmcli connection up wg0
     python data-lake/scripts/main.py                     # todo
     python data-lake/scripts/main.py listings reviews    # solo algunos
     python data-lake/scripts/main.py --sin-reportes      # solo ETL
