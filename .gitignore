@@ -25,3 +25,4 @@ __pycache__/
 # csv demasiado grandes, en local
 data-lake/bronze/**/*.csv
 data-lake/silver/*.db
+data-lake/bronze/**/*.geojson
